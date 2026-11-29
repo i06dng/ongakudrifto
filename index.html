@@ -4092,8 +4092,10 @@ function needYT(){return ytApi||(ytApi=new Promise(res=>{if(window.YT&&YT.Player
 function adBox(on){$('#ytBox').classList.toggle('ad',on);if(!on){const a=document.activeElement;if(a&&a.tagName==='IFRAME'){a.blur();try{window.focus()}catch(e){}}}}
 function adTick(){if(MUS.kind!=='yt'||!MUS.ytReady||!MUS.yt.getPlayerState)return;const now=performance.now(),ps=MUS.yt.getPlayerState(),ct=MUS.yt.getCurrentTime();
   const want=state==='run'&&!MUS.paused;
-  if(MUS.lastCt===undefined||Math.abs(ct-MUS.lastCt)>.01){MUS.lastCt=ct;MUS.ctT=now;if(MUS.adT){MUS.adT=0;adBox(false)}if(ps===1&&!MUS.ytTitled)ytTitleWhenReal();return}
-  if(!want||ps===2||ps===0||(ps===3&&ct>.5)||ps===5){MUS.ctT=now;return}
+  if(ps===1){if(MUS.adT){MUS.adT=0;adBox(false)}if(!MUS.ytTitled)ytTitleWhenReal();MUS.lastCt=ct;MUS.ctT=now;return}
+  if(ps===-1&&ct>.15&&!MUS.adT){MUS.adT=1;adBox(true);toast('광고 · 왼쪽 아래에서 건너뛰기');return}
+  if(MUS.lastCt===undefined||Math.abs(ct-MUS.lastCt)>.01){MUS.lastCt=ct;MUS.ctT=now;return}
+  if(!want||ps===2||ps===0||ps===5||(ps===3&&ct>.5)){MUS.ctT=now;return}
   if(!MUS.adT&&now-MUS.ctT>1500){MUS.adT=1;adBox(true);toast('광고 · 왼쪽 아래에서 건너뛰기')}}
 function ytTitleWhenReal(){if(MUS.ytTitled||MUS.kind!=='yt')return;const d=MUS.yt.getVideoData()||{};
   if(d.video_id&&MUS.ytId&&d.video_id!==MUS.ytId){setTimeout(ytTitleWhenReal,700);return}
@@ -4105,7 +4107,7 @@ async function loadYT(link){
   await needYT();
   if(MUS.yt){if(MUS.ytReady){MUS.yt.loadVideoById(id);if(state!=='run')setTimeout(()=>{try{MUS.yt.pauseVideo()}catch(e){}},600)}else MUS.ytPending=id;return}
   MUS.ytReady=false;
-  MUS.yt=new YT.Player('ytPlayer',{host:'https://www.youtube-nocookie.com',videoId:id,width:240,height:240,playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1},
+  MUS.yt=new YT.Player('ytPlayer',{host:'https://www.youtube.com',videoId:id,width:240,height:240,playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1},
     events:{onReady:e=>{MUS.ytReady=true;if(MUS.ytPending){e.target.loadVideoById(MUS.ytPending);MUS.ytPending=null}if(state==='run')e.target.playVideo()},
       onStateChange:e=>{if(e.data===1&&!MUS.ytTitled)ytTitleWhenReal();if(e.data===-1)MUS.ytTitled=false;if(e.data===0){MUS.yt.seekTo(0,true);MUS.yt.playVideo();EDIT.lastCount=-1;EDIT.lastBeat=-1}},
       onError:e=>{msgSt(e.data===101||e.data===150?'이 영상은 다른 사이트에서 재생이 막혀 있어요. 같은 곡의 "Topic" 또는 "lyrics" 영상 링크를 써보세요.':'YouTube 재생 오류 '+e.data+(location.protocol==='file:'?' · 로컬 주소로 열어 주세요':''))}}});

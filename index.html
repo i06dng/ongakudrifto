@@ -47,6 +47,8 @@ input[type=text]{flex:1;min-width:240px;font:19px "Noto Sans KR",sans-serif;back
 .sw{width:48px;height:40px;border:3px solid var(--line);cursor:pointer;padding:0}
 .sw.on{border-color:#fff}
 #ytBox{position:fixed;left:0;bottom:0;width:240px;height:240px;opacity:0;pointer-events:none;z-index:-1}
+#ytBox.ad{opacity:1;pointer-events:auto;z-index:9;left:14px;bottom:14px;width:min(360px,46vw);height:auto;aspect-ratio:16/9;border:1px solid rgba(255,255,255,.25);border-radius:8px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#ytBox.ad iframe{width:100%!important;height:100%!important;display:block}
 #ytBox iframe{width:240px;height:240px;border:0}
 #drop{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:rgba(10,4,20,.8);font:700 28px "Noto Sans KR",sans-serif;color:#fff;border:4px dashed var(--cyan)}
 #drop[hidden]{display:none}
@@ -3846,7 +3848,7 @@ const K={},GK=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowL
 let state='menu';
 addEventListener('keydown',e=>{const t=e.target;if(t&&t.tagName==='INPUT'&&state!=='run')return;if(t&&t.blur&&t!==document.body&&state==='run')t.blur();if(!e.code&&e.key){const kk=e.key.toLowerCase(),mp={n:'KeyN','ㅜ':'KeyN'};if(mp[kk])Object.defineProperty(e,'code',{value:mp[kk]})}if(GK.has(e.code)&&state==='run')e.preventDefault();K[e.code]=true;if(!e.repeat)press(e.code)});
 addEventListener('keyup',e=>{K[e.code]=false});
-addEventListener('blur',()=>{for(const k in K)K[k]=false;if(state==='run'&&!REC.picking)openMenu()});
+addEventListener('blur',()=>{for(const k in K)K[k]=false;if(state==='run'&&!REC.picking&&!MUS.adT)openMenu()});
 function press(k){
   if(k==='Enter'&&state==='menu'){if(menuReady())start();return}
   if(k==='Escape'||k==='KeyP'){if(state==='run')openMenu();else if(car&&menuReady())start();return}
@@ -4087,11 +4089,17 @@ function ytId(s){const m=(s||'').match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|m
 let ytApi=null;const SITE='https://i06dng.github.io/ongakudrifto/';
 setTimeout(()=>{try{if(location.hash.startsWith('#yt=')){const l=decodeURIComponent(location.hash.slice(4));history.replaceState(null,'',location.pathname);$('#ytUrl').value=l;loadYT(l)}else if(location.protocol==='file:')msgSt('⚠ 내려받은 파일로 열었어요. YouTube는 게임 사이트에서만 재생돼요. "YouTube 재생"을 누르면 사이트로 자동으로 옮겨 가요')}catch(e){}},400);
 function needYT(){return ytApi||(ytApi=new Promise(res=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=()=>res();const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>msgSt('YouTube에 연결할 수 없어요');document.head.appendChild(s)}))}
+function adBox(on){$('#ytBox').classList.toggle('ad',on);if(!on){const a=document.activeElement;if(a&&a.tagName==='IFRAME'){a.blur();try{window.focus()}catch(e){}}}}
+function adTick(){if(MUS.kind!=='yt'||!MUS.ytReady||!MUS.yt.getPlayerState)return;const now=performance.now(),ps=MUS.yt.getPlayerState(),ct=MUS.yt.getCurrentTime();
+  const want=state==='run'&&!MUS.paused;
+  if(MUS.lastCt===undefined||Math.abs(ct-MUS.lastCt)>.01){MUS.lastCt=ct;MUS.ctT=now;if(MUS.adT){MUS.adT=0;adBox(false)}if(ps===1&&!MUS.ytTitled)ytTitleWhenReal();return}
+  if(!want||ps===2||ps===0||(ps===3&&ct>.5)||ps===5){MUS.ctT=now;return}
+  if(!MUS.adT&&now-MUS.ctT>1500){MUS.adT=1;adBox(true);toast('광고 · 왼쪽 아래에서 건너뛰기')}}
 function ytTitleWhenReal(){if(MUS.ytTitled||MUS.kind!=='yt')return;const d=MUS.yt.getVideoData()||{};
-  if(d.video_id&&MUS.ytId&&d.video_id!==MUS.ytId){if(!MUS.adT){MUS.adT=1;toast('광고 재생 중 · 끝나면 노래 시작')}setTimeout(ytTitleWhenReal,700);return}
-  MUS.adT=0;MUS.ytTitled=true;autoLyrics(d.title||'',MUS.yt.getDuration(),d.author)}
+  if(d.video_id&&MUS.ytId&&d.video_id!==MUS.ytId){setTimeout(ytTitleWhenReal,700);return}
+  MUS.ytTitled=true;autoLyrics(d.title||'',MUS.yt.getDuration(),d.author)}
 async function loadYT(link){
-  const id=ytId(link);MUS.ytId=id;MUS.adT=0;if(!id){msgSt('YouTube 링크를 확인해 주세요');return}
+  const id=ytId(link);MUS.ytId=id;MUS.adT=0;MUS.lastCt=undefined;adBox(false);if(!id){msgSt('YouTube 링크를 확인해 주세요');return}
   if(location.protocol==='file:'){msgSt('게임 사이트로 옮겨서 재생할게요…');location.href=SITE+'#yt='+encodeURIComponent(link);return}
   stopMusic();resetEdit();MUS.kind='yt';EDIT.lines=[];MUS.ytTitled=false;$('#ytBox').hidden=false;S.yt=link;save();
   await needYT();
@@ -4293,7 +4301,7 @@ function recStop(){if(!REC.on)return;REC.on=false;toasts=[];try{REC.mr.stop()}ca
 function recToggle(){REC.on?recStop():recStart()}
 function recFrame(){if(!REC.on)return;const x=REC.cx,w=REC.cv.width,h=REC.cv.height;x.drawImage(glc,0,0,w,h);x.drawImage(hudc,0,0,w,h);
   const s=((performance.now()-REC.t0)/1000)|0;$('#recT').textContent=((s/60)|0)+':'+String(s%60).padStart(2,'0')}
-function toolsTick(){const g=state==='run'&&EDIT.on&&!REC.picking;$('#tools').classList.toggle('gone',g);$('#carPick').classList.toggle('gone',g)}
+function toolsTick(){adTick();const g=state==='run'&&EDIT.on&&!REC.picking;$('#tools').classList.toggle('gone',g);$('#carPick').classList.toggle('gone',g)}
 $('#tKeys').addEventListener('click',e=>{const p=$('#keysPop');p.hidden=!p.hidden;$('#tools').classList.toggle('open',!p.hidden);e.currentTarget.blur()});
 $('#tRec').addEventListener('click',e=>{recToggle();e.currentTarget.blur()});
 addEventListener('pointerdown',e=>{if(!e.target.closest||!e.target.closest('#tools')){$('#keysPop').hidden=true;$('#tools').classList.remove('open')}});

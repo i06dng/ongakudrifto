@@ -4015,7 +4015,7 @@ function wordTimes(){const L=EDIT.lines,bt=EDIT.bpm?60/EDIT.bpm/2:0;
 function loadLyrics(title,lrc){EDIT.lines=parseLRC(lrc);try{const tx=EDIT.lines.map(l=>l.text).join(' ');['"Inter Tight"','"Noto Sans KR"','"Noto Sans JP"'].forEach(f=>{document.fonts.load('300 40px '+f,tx);document.fonts.load('800 40px '+f,tx)})}catch(e){}EDIT.title=title;wordTimes();S.ly={title,lrc};save()}
 function songT(){
   if(MUS.kind==='file'&&MUS.el)return MUS.el.currentTime+EDIT.off;
-  if(MUS.kind==='yt'&&MUS.ytReady&&MUS.yt.getCurrentTime)return MUS.yt.getCurrentTime()+EDIT.off;
+  if(MUS.kind==='yt'&&MUS.adT)return null;if(MUS.kind==='yt'&&MUS.ytReady&&MUS.yt.getCurrentTime)return MUS.yt.getCurrentTime()+EDIT.off;
   return EDIT.t0===null?null:performance.now()/1000-EDIT.t0+EDIT.off}
 const musicPlaying=()=>MUS.kind==='file'?MUS.el&&!MUS.el.paused:MUS.kind==='yt'?MUS.ytReady&&MUS.yt.getPlayerState&&[1,3].includes(MUS.yt.getPlayerState()):false;
 function musicPlay(on,force){if(on&&MUS.paused&&!force)return;try{if(MUS.kind==='file'&&MUS.el){on?MUS.el.play().catch(()=>{}):MUS.el.pause()}else if(MUS.kind==='yt'&&MUS.ytReady){on?MUS.yt.playVideo():MUS.yt.pauseVideo()}}catch(e){}}
@@ -4050,18 +4050,29 @@ function titleCands(title,author){
   if(sp.length>1){const ar=sp[0],tr=sp.slice(1).join(' ');add(noP(tr),noP(ar));parens(ar).forEach(x=>add(noP(tr),x));parens(tr).forEach(x=>add(x,noP(ar)));add(noP(tr),'')}
   if(!qm&&sp.length<2)parens(raw).forEach(x=>{add(x,au);add(x,'')});
   const c=cleanTitle(title);if(au)add(c,au);add(c,'');return out}
+const nrm=x=>(x||'').toLowerCase().normalize('NFKC').replace(/[^0-9a-z぀-ヿ㐀-鿿가-힯]+/g,' ').trim();
+const toks=x=>nrm(x).split(' ').filter(w=>w.length>1||/[぀-ヿ㐀-鿿가-힯]/.test(w));
+const parts=x=>{const p=[(x||'').replace(/\([^)]*\)|\[[^\]]*\]/g,' ')];for(const m of(x||'').matchAll(/[\(\[]([^)\]]+)[\)\]]/g))p.push(m[1]);return p.map(toks).filter(t=>t.length)};
+function lyScore(h,title,author,dur){const T=' '+nrm(title)+' '+nrm(author)+' ',hay=T.replace(/\s+/g,'');
+  const inT=w=>T.includes(' '+w+' ')||hay.includes(w),fr=P=>Math.max(0,...P.map(t=>t.filter(inT).length/t.length));
+  const tr=fr(parts(h.trackName)),ar=fr(parts(h.artistName)),dd=dur&&h.duration?Math.abs(dur-h.duration):30;
+  return{ok:tr>=.6&&(ar>=.5||dd<4),s:tr*2+ar*1.5-Math.min(dd,60)/20}}
 async function autoLyrics(title,dur,author){
-  const q=cleanTitle(title)||title;if(!title)return;msgSt('가사 찾는 중… '+q);toast('♪ 가사 찾는 중');
-  const C=titleCands(title,author);let failed=0,tries=0,hits=[];
+  const tok=MUS.lyTok=(MUS.lyTok||0)+1;
+  const q=cleanTitle(title)||title;if(!title)return;msgSt('가사 찾는 중… '+q);
+  const C=titleCands(title,author);let failed=0,tries=0,best=null;
   const S2=async p=>{tries++;const r=await lrcSearch(p);if(r===null)failed++;return r||[]};
-  for(const c of C){if(hits.length||tries>=8)break;if(c.a)hits=await S2({track_name:c.t,artist_name:c.a});if(!hits.length)hits=await S2({q:(c.a?c.a+' ':'')+c.t})}
-  if(!hits.length&&failed&&failed>=tries){toast('가사 서버 연결 실패');msgSt('♪ '+q+' · 가사 서버에 연결할 수 없어요');return}
-  if(!hits.length){msgSt('♪ '+q+' · 가사를 못 찾았어요. 메뉴의 "가사 직접 찾기"에 곡 이름을 넣어 보세요');toast('가사 없음 · ESC → 가사 직접 찾기');EDIT.lines=[];return}
-  if(dur)hits.sort((a,b)=>Math.abs(a.duration-dur)-Math.abs(b.duration-dur));const h=hits[0];loadLyrics(`${h.trackName} — ${h.artistName}`,h.syncedLyrics);
+  for(const c of C){if(best||tries>=8)break;let hs=[];if(c.a)hs=await S2({track_name:c.t,artist_name:c.a});if(!hs.length)hs=await S2({q:(c.a?c.a+' ':'')+c.t});
+    if(tok!==MUS.lyTok)return;
+    for(const h of hs){const sc=lyScore(h,title,author,dur);if(sc.ok&&(!best||sc.s>best.s))best={h,s:sc.s}}}
+  if(tok!==MUS.lyTok)return;
+  if(!best&&failed&&failed>=tries){toast('가사 서버 연결 실패');msgSt('♪ '+q+' · 가사 서버에 연결할 수 없어요');return}
+  if(!best){msgSt('♪ '+q+' · 가사 없음');toast('가사 없음');EDIT.lines=[];return}
+  const h=best.h;loadLyrics(`${h.trackName} — ${h.artistName}`,h.syncedLyrics);
   const off=dur&&h.duration&&Math.abs(dur-h.duration)>6;
-  msgSt('♪ '+EDIT.title+' · 가사 자동 싱크'+(off?' · 영상이 음원보다 '+Math.round(dur-h.duration)+'초 길어서 가사가 어긋날 수 있어요. [ ]로 맞추거나 "Topic"/가사 영상 링크를 쓰세요':'')+(EDIT.bpm?' · BPM '+EDIT.bpm:''));
-  toast('♪ '+h.trackName+(off?' · [ ]로 싱크 조절':''))}
-function resetEdit(){EDIT.t0=null;EDIT.off=0;EDIT.lastCount=-1;EDIT.flip=0;EDIT.bpm=0;EDIT.taps=[]}
+  msgSt('♪ '+EDIT.title+(EDIT.bpm?' · BPM '+EDIT.bpm:''));
+  toast('♪ '+h.trackName+' — '+h.artistName+(off?' · [ ]로 싱크 조절':''))}
+function resetEdit(){MUS.lyTok=(MUS.lyTok||0)+1;EDIT.lines=[];EDIT.t0=null;EDIT.off=0;EDIT.lastCount=-1;EDIT.flip=0;EDIT.bpm=0;EDIT.taps=[]}
 async function loadFile(file){
   if(!file)return;stopMusic();resetEdit();MUS.kind='file';MUS.title=file.name;
   const url=URL.createObjectURL(file);MUS.el=new Audio(url);MUS.el.preload='auto';MUS.el.loop=true;
@@ -4076,8 +4087,11 @@ function ytId(s){const m=(s||'').match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|m
 let ytApi=null;const SITE='https://i06dng.github.io/ongakudrifto/';
 setTimeout(()=>{try{if(location.hash.startsWith('#yt=')){const l=decodeURIComponent(location.hash.slice(4));history.replaceState(null,'',location.pathname);$('#ytUrl').value=l;loadYT(l)}else if(location.protocol==='file:')msgSt('⚠ 내려받은 파일로 열었어요. YouTube는 게임 사이트에서만 재생돼요. "YouTube 재생"을 누르면 사이트로 자동으로 옮겨 가요')}catch(e){}},400);
 function needYT(){return ytApi||(ytApi=new Promise(res=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=()=>res();const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>msgSt('YouTube에 연결할 수 없어요');document.head.appendChild(s)}))}
+function ytTitleWhenReal(){if(MUS.ytTitled||MUS.kind!=='yt')return;const d=MUS.yt.getVideoData()||{};
+  if(d.video_id&&MUS.ytId&&d.video_id!==MUS.ytId){if(!MUS.adT){MUS.adT=1;toast('광고 재생 중 · 끝나면 노래 시작')}setTimeout(ytTitleWhenReal,700);return}
+  MUS.adT=0;MUS.ytTitled=true;autoLyrics(d.title||'',MUS.yt.getDuration(),d.author)}
 async function loadYT(link){
-  const id=ytId(link);if(!id){msgSt('YouTube 링크를 확인해 주세요');return}
+  const id=ytId(link);MUS.ytId=id;MUS.adT=0;if(!id){msgSt('YouTube 링크를 확인해 주세요');return}
   if(location.protocol==='file:'){msgSt('게임 사이트로 옮겨서 재생할게요…');location.href=SITE+'#yt='+encodeURIComponent(link);return}
   stopMusic();resetEdit();MUS.kind='yt';EDIT.lines=[];MUS.ytTitled=false;$('#ytBox').hidden=false;S.yt=link;save();
   await needYT();
@@ -4085,7 +4099,7 @@ async function loadYT(link){
   MUS.ytReady=false;
   MUS.yt=new YT.Player('ytPlayer',{host:'https://www.youtube-nocookie.com',videoId:id,width:240,height:240,playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1},
     events:{onReady:e=>{MUS.ytReady=true;if(MUS.ytPending){e.target.loadVideoById(MUS.ytPending);MUS.ytPending=null}if(state==='run')e.target.playVideo()},
-      onStateChange:e=>{if(e.data===1&&!MUS.ytTitled){MUS.ytTitled=true;const d=MUS.yt.getVideoData();autoLyrics(d.title||'',MUS.yt.getDuration(),d.author)}if(e.data===-1)MUS.ytTitled=false;if(e.data===0){MUS.yt.seekTo(0,true);MUS.yt.playVideo();EDIT.lastCount=-1;EDIT.lastBeat=-1}},
+      onStateChange:e=>{if(e.data===1&&!MUS.ytTitled)ytTitleWhenReal();if(e.data===-1)MUS.ytTitled=false;if(e.data===0){MUS.yt.seekTo(0,true);MUS.yt.playVideo();EDIT.lastCount=-1;EDIT.lastBeat=-1}},
       onError:e=>{msgSt(e.data===101||e.data===150?'이 영상은 다른 사이트에서 재생이 막혀 있어요. 같은 곡의 "Topic" 또는 "lyrics" 영상 링크를 써보세요.':'YouTube 재생 오류 '+e.data+(location.protocol==='file:'?' · 로컬 주소로 열어 주세요':''))}}});
 }
 /* ---- draw: color wash + refined VHS word-stack captions ---- */

@@ -114,7 +114,7 @@ input[type=text]{flex:1;min-width:240px;font:19px "Noto Sans KR",sans-serif;back
     <div id="keysPop" hidden><dl>
       <dt>W / S</dt><dd>가속 / 브레이크·후진</dd><dt>A / D</dt><dd>조향</dd><dt>SPACE</dt><dd>사이드브레이크</dd><dt>SHIFT</dt><dd>클러치</dd>
       <dt>E / Q</dt><dd>기어 업 / 다운 · M 자동↔수동</dd><dt>C</dt><dd>1인칭 ↔ 3인칭</dd><dt>R</dt><dd>리셋</dd><dt>N</dt><dd>음악 재생 / 정지</dd>
-      <dt>[ / ]</dt><dd>가사 타이밍 ∓0.2초</dd><dt>B</dt><dd>박자 탭 (4번)</dd><dt>K</dt><dd>가사·색 효과</dd><dt>J</dt><dd>박자 장면 전환</dd><dt>V</dt><dd>세로 9:16 화면</dd><dt>X</dt><dd>녹화 시작 / 저장</dd><dt>F · ESC</dt><dd>전체화면 · 메뉴</dd></dl></div>
+      <dt>[ / ]</dt><dd>가사 타이밍 ∓0.2초</dd><dt>Y</dt><dd>가사 줄 시작할 때 눌러 싱크</dd><dt>B</dt><dd>박자 탭 (4번)</dd><dt>K</dt><dd>가사·색 효과</dd><dt>J</dt><dd>박자 장면 전환</dd><dt>V</dt><dd>세로 9:16 화면</dd><dt>X</dt><dd>녹화 시작 / 저장</dd><dt>F · ESC</dt><dd>전체화면 · 메뉴</dd></dl></div>
   </div>
   <div id="recDot" hidden>● REC <span id="recT">0:00</span></div>
   <div id="load">LOADING TOKYO…</div>
@@ -3877,7 +3877,7 @@ function press(k){
   if(k==='Escape'||k==='KeyP'){if(state==='run')openMenu();else if(car&&menuReady())start();return}
   if(k==='KeyV'){toggleVert();return}if(k==='KeyJ'){CUT.on=!CUT.on;if(!CUT.on)CUT.shot='chase';toast(CUT.on?'장면 전환 켬':'장면 전환 끔');return}if(k==='KeyX'){recToggle();return}if(k==='KeyF'){try{document.fullscreenElement?document.exitFullscreen():$('#wrap').requestFullscreen().catch(()=>{})}catch(e){}return}
   if(state==='menu'&&/^Digit[1-6]$/.test(k)){pickCar(+k.slice(5)-1);return}
-  if(state==='run'&&['KeyL','BracketLeft','BracketRight','KeyK','KeyB','KeyN'].includes(k)){editKey(k);return}
+  if(state==='run'&&['KeyL','BracketLeft','BracketRight','KeyK','KeyB','KeyN','KeyY'].includes(k)){editKey(k);return}
   if(state!=='run')return;
   if(k==='KeyE')shift(car,1);if(k==='KeyQ')shift(car,-1);
   if(k==='KeyM'){S.auto=!S.auto;save();toast(S.auto?'AUTO':'MANUAL')}
@@ -4037,17 +4037,27 @@ function wordTimes(){const L=EDIT.lines,bt=EDIT.bpm?60/EDIT.bpm/2:0;
     const wt=ws.map(syl),tot=wt.reduce((a,b)=>a+b,0)||1;let acc=0;
     ln.words=ws.map((w,k)=>{let t=ln.t+span*(acc/tot);acc+=wt[k];if(bt&&k>0){const q=EDIT.beat0+Math.round((t-EDIT.beat0)/bt)*bt;if(q>ln.t&&q<next-.05)t=q}return{w,t}});
     for(let k=1;k<ln.words.length;k++)if(ln.words[k].t<=ln.words[k-1].t)ln.words[k].t=ln.words[k-1].t+.06})}
-function loadLyrics(title,lrc){EDIT.lines=parseLRC(lrc);try{const tx=EDIT.lines.map(l=>l.text).join(' ');['"Inter Tight"','"Noto Sans KR"','"Noto Sans JP"'].forEach(f=>{document.fonts.load('300 40px '+f,tx);document.fonts.load('800 40px '+f,tx)})}catch(e){}EDIT.title=title;wordTimes();S.ly={title,lrc};save()}
+function loadLyrics(title,lrc){EDIT.lines=parseLRC(lrc);loadOff();try{const tx=EDIT.lines.map(l=>l.text).join(' ');['"Inter Tight"','"Noto Sans KR"','"Noto Sans JP"'].forEach(f=>{document.fonts.load('300 40px '+f,tx);document.fonts.load('800 40px '+f,tx)})}catch(e){}EDIT.title=title;wordTimes();S.ly={title,lrc};save()}
+/* YouTube only reports its time a few times a second; run our own clock and gently steer it to the reports */
+function ytClock(){const p=MUS.yt,raw=p.getCurrentTime(),now=performance.now()/1000,ps=p.getPlayerState(),c=MUS.yc;
+  if(!c||ps!==1){MUS.yc={raw,rawT:now,t:raw,now};return raw}
+  if(raw!==c.raw){c.raw=raw;c.rawT=now}
+  const pred=c.t+(now-c.now),est=c.raw+(now-c.rawT);c.now=now;c.t=Math.abs(est-pred)>.4?est:pred+(est-pred)*.08;return c.t}
+const offKey=()=>'tnd-off-'+(MUS.kind==='yt'?MUS.ytId:MUS.kind==='file'?(MUS.fname||''):'');
+function saveOff(){try{const k=offKey();if(k.length>8)localStorage.setItem(k,EDIT.off.toFixed(2))}catch(e){}}
+function loadOff(){try{const v=parseFloat(localStorage.getItem(offKey()));EDIT.off=isFinite(v)?v:0}catch(e){EDIT.off=0}}
 function songT(){
   if(MUS.kind==='file'&&MUS.el)return MUS.el.currentTime+EDIT.off;
-  if(MUS.kind==='yt'&&MUS.adT)return null;if(MUS.kind==='yt'&&MUS.ytReady&&MUS.yt.getCurrentTime)return MUS.yt.getCurrentTime()+EDIT.off;
+  if(MUS.kind==='yt'&&MUS.adT)return null;if(MUS.kind==='yt'&&MUS.ytReady&&MUS.yt.getCurrentTime)return ytClock()+EDIT.off;
   return EDIT.t0===null?null:performance.now()/1000-EDIT.t0+EDIT.off}
 const musicPlaying=()=>MUS.kind==='file'?MUS.el&&!MUS.el.paused:MUS.kind==='yt'?MUS.ytReady&&MUS.yt.getPlayerState&&[1,3].includes(MUS.yt.getPlayerState()):false;
 function musicPlay(on,force){if(on&&MUS.paused&&!force)return;try{if(MUS.kind==='file'&&MUS.el){on?MUS.el.play().catch(()=>{}):MUS.el.pause()}else if(MUS.kind==='yt'&&MUS.ytReady){on?MUS.yt.playVideo():MUS.yt.pauseVideo()}}catch(e){}}
 function editKey(k){
   if(k==='KeyN'){if(!MUS.kind||(MUS.kind==='yt'&&!MUS.ytReady)){toast('음악 없음 · ESC → 음악 선택');return}const on=!musicPlaying();MUS.paused=false;musicPlay(on);MUS.paused=!on;toast(on?'▶ 재생':'❚❚ 일시정지');return}
   if(k==='KeyL'){if(MUS.kind){toast('AUTO SYNC');return}EDIT.t0=performance.now()/1000;toast('SYNC 0:00')}
-  else if(k==='BracketLeft'||k==='BracketRight'){EDIT.off+=k==='BracketLeft'?-.2:.2;toast('LYRICS '+(EDIT.off>=0?'+':'')+EDIT.off.toFixed(1)+'s')}
+  else if(k==='BracketLeft'||k==='BracketRight'){EDIT.off+=k==='BracketLeft'?-.2:.2;saveOff();toast('LYRICS '+(EDIT.off>=0?'+':'')+EDIT.off.toFixed(1)+'s')}
+  else if(k==='KeyY'){const st=songT();if(st===null||!EDIT.lines.length){toast('가사 없음');return}let best=null;for(const l of EDIT.lines){if(!l.text||!l.text.trim())continue;const d=l.t-st;if(Math.abs(d)<8&&(!best||Math.abs(d)<Math.abs(best)))best=d}
+    if(best===null){toast('근처에 가사 줄이 없어요');return}EDIT.off+=best;saveOff();EDIT.lastCount=-1;toast('가사 싱크 맞춤 '+(EDIT.off>=0?'+':'')+EDIT.off.toFixed(2)+'s')}
   else if(k==='KeyK'){EDIT.on=!EDIT.on;toast(EDIT.on?'EDIT ON':'EDIT OFF')}
   else if(k==='KeyB'){const t=songT()??performance.now()/1000;EDIT.taps=EDIT.taps.filter(x=>t-x<3.5&&t>x);EDIT.taps.push(t);
     if(EDIT.taps.length>=4){const d=[];for(let i=1;i<EDIT.taps.length;i++)d.push(EDIT.taps[i]-EDIT.taps[i-1]);d.sort((a,b)=>a-b);EDIT.bpm=Math.round(60/d[d.length>>1]);EDIT.beat0=EDIT.taps[EDIT.taps.length-1];wordTimes();toast('BPM '+EDIT.bpm)}else toast('TAP '+EDIT.taps.length+'/4')}
@@ -4102,7 +4112,7 @@ async function autoLyrics(title,dur,author){
   msgSt('♪ '+EDIT.title+(EDIT.bpm?' · BPM '+EDIT.bpm:''));
   toast('♪ '+h.trackName+' — '+h.artistName+(off?' · [ ]로 싱크 조절':''))}
 function resetEdit(){MUS.lyTok=(MUS.lyTok||0)+1;EDIT.lines=[];EDIT.t0=null;EDIT.off=0;EDIT.lastCount=-1;EDIT.flip=0;EDIT.bpm=0;EDIT.taps=[]}
-async function loadFile(file){
+async function loadFile(file){MUS.fname=(file&&file.name||'')+'|'+(file&&file.size||'');
   if(!file)return;stopMusic();resetEdit();MUS.kind='file';MUS.title=file.name;
   const url=URL.createObjectURL(file);MUS.el=new Audio(url);MUS.el.preload='auto';MUS.el.loop=true;
   msgSt('불러오는 중… '+file.name);
@@ -4145,7 +4155,7 @@ const mixHex=(a,b,t)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),A=
 function drawEdit(dt){
   const W=hudc.width,H=hudc.height,st=songT();
   if(!EDIT.on||st===null||state!=='run'||(!EDIT.lines.length&&!EDIT.bpm)){EDIT.mix+=(0-EDIT.mix)*Math.min(1,dt*6);return}
-  const sl=st-(EDIT.bpm?15/EDIT.bpm:.1);let li=-1;for(let i=0;i<EDIT.lines.length;i++){if(EDIT.lines[i].t<=sl)li=i;else break}
+  const sl=st-.06;let li=-1;for(let i=0;i<EDIT.lines.length;i++){if(EDIT.lines[i].t<=sl)li=i;else break}
   const ln=li>=0?EDIT.lines[li]:null,ws=ln&&ln.words?ln.words.filter(o=>o.t<=sl):[];
   let count=0;for(let i=0;i<=li;i++){const L2=EDIT.lines[i];if(L2.words)count+=i<li?L2.words.length:ws.length}
   const beat=EDIT.bpm?Math.floor((st-EDIT.beat0)/(60/EDIT.bpm)):-1;
@@ -4200,7 +4210,7 @@ const snd={ctx:null,pop:0,
     const sq=mkN();this.bp=x.createBiquadFilter();this.bp.type='bandpass';this.bp.Q.value=6;this.sqg=x.createGain();this.sqg.gain.value=0;sq.connect(this.bp);this.bp.connect(this.sqg);this.sqg.connect(this.master);
     const rd=mkN(),rl=x.createBiquadFilter();rl.type='lowpass';rl.frequency.value=320;this.rdg=x.createGain();this.rdg.gain.value=0;rd.connect(rl);rl.connect(this.rdg);this.rdg.connect(this.master);
     this.tb=x.createOscillator();this.tb.type='sine';this.tbg=x.createGain();this.tbg.gain.value=0;this.tb.connect(this.tbg);this.tbg.connect(this.master);this.tb.start()}catch(e){this.ctx=null}},
-  update(c,on,dt){if(!this.ctx)return;const t=this.ctx.currentTime,p=c.spec,rpm=Math.max(c.we*30/Math.PI,300),f=rpm/60*p.pulses,ck=S.view==='cockpit';
+  update(c,on,dt){if(this.master&&this.ctx)this.master.gain.setTargetAtTime(typeof musicPlaying==='function'&&musicPlaying()?.22:.6,this.ctx.currentTime,.4);if(!this.ctx)return;const t=this.ctx.currentTime,p=c.spec,rpm=Math.max(c.we*30/Math.PI,300),f=rpm/60*p.pulses,ck=S.view==='cockpit';
     this.oscs.forEach(({o,m},i)=>o.frequency.setTargetAtTime(f*m*(1+(i===1&&p.rotary?.01:0)),t,.01));
     const load=c.cut?0:c.thr;this.lp.frequency.setTargetAtTime(220+rpm*.3+load*2600,t,.03);this.duck=Math.max(0,(this.duck||0)-dt);this.eng.gain.setTargetAtTime(on?(.07+.2*load+.03*rpm/p.limiter)*(this.duck>0?.35:1):0,t,.025);
     this.ig.gain.setTargetAtTime(on?load*rpm/p.limiter*.05:0,t,.05);
@@ -4457,12 +4467,12 @@ function placeAnchor(c,sd){const V=Math.hypot(c.vx,c.vy);if(V<6)return false;con
     if(ok){CUT.anchor=[x,1.1+Math.random()*1.6,y];return true}}return false}
 function onEditBeat(st){
   if(!CUT.on||S.view!=='chase'||!car||state!=='run'||!musicPlaying())return;
-  CUT.n++;if(CUT.n%2)return;if(CUT.shot==='fixed'&&CUT.hold>0){CUT.hold--;return}
-  let next='chase';if(Math.random()>.42){const pool=SHOTS.filter(s=>s!==CUT.shot);for(let k=0;k<5;k++){const s=pool[(Math.random()*pool.length)|0],sd=Math.random()<.5?1:-1;if(s==='fixed'&&!placeAnchor(car,sd))continue;const q=shotPos(s,car,sd);if(q&&!solidAt(q.p[0],q.p[2],.6)){next=s;CUT.side=sd;if(s==='fixed')CUT.hold=1;break}}}
+  CUT.n++;if(CUT.n%4)return;if(CUT.shot==='fixed'&&CUT.hold>0){CUT.hold--;return}
+  let next='chase';if(Math.random()>.5){const pool=SHOTS.filter(s=>s!==CUT.shot);for(let k=0;k<5;k++){const s=pool[(Math.random()*pool.length)|0],sd=Math.random()<.5?1:-1;if(s==='fixed'&&!placeAnchor(car,sd))continue;const q=shotPos(s,car,sd);if(q&&!solidAt(q.p[0],q.p[2],.6)){next=s;CUT.side=sd;if(s==='fixed')CUT.hold=1;break}}}
   if(next===CUT.shot&&next==='chase')return;
   CUT.shot=next;CUT.whip=1;CUT.wdir=Math.random()<.5?-1:1;if(Math.random()<.14)CUT.black=.07}
 function cutCam(c,dt){
-  CUT.whip=Math.max(0,CUT.whip-dt/.14);CUT.softT=activeCam===CUT.cam?.9:Math.max(0,(CUT.softT||0)-dt);CUT.black=Math.max(0,CUT.black-dt);
+  CUT.whip=Math.max(0,CUT.whip-dt/.2);CUT.softT=activeCam===CUT.cam?.9:Math.max(0,(CUT.softT||0)-dt);CUT.black=Math.max(0,CUT.black-dt);
   const active=CUT.on&&EDIT.on&&S.view==='chase'&&CUT.shot!=='chase'&&state==='run'&&musicPlaying();
   if(!active){if(CUT.shot!=='chase'&&!(EDIT.on&&CUT.on&&musicPlaying()))CUT.shot='chase';if(activeCam===CUT.cam){activeCam=S.view==='cockpit'?camCock:camChase;if(composer)composer.passes[0].camera=activeCam}}
   else{const q=shotPos(CUT.shot,c,CUT.side);if(!q||solidAt(q.p[0],q.p[2],.4)){CUT.shot='chase';CUT.whip=1}else if(q){CUT.cam.position.set(...q.p);CUT.cam.lookAt(...q.l);CUT.cam.fov=q.fov;CUT.cam.aspect=camChase.aspect;CUT.cam.updateProjectionMatrix();activeCam=CUT.cam;if(composer)composer.passes[0].camera=CUT.cam}}

@@ -4294,7 +4294,7 @@ Promise.race([fl,new Promise(r=>setTimeout(r,3000))]).catch(()=>{}).finally(()=>
   buildWorld();setupPost();resize();spawnCar();placeTiles(car.x,car.y);$('#load').remove();
   requestAnimationFrame(t=>{last=t;frame(t)});
 });
-window.__g={get FLOW(){return FLOW},MUS,snd,get PARTY(){return PARTY},loadLyrics,EDIT,editKey,signs,setP(o){if('a'in o)ASSIST=o.a;if('da'in o)DA=o.da;if('kd'in o)DA_KD=o.kd;if('kp'in o)DA_KP=o.kp;if('max'in o)DA_MAX=o.max;if('kap'in o)KAP=o.kap;if('hs'in o)DA_HS=o.hs;if('smin'in o)SMIN=o.smin;if('sd'in o)SDRIFT=o.sd;if('cla'in o)CLA=o.cla;if('dg'in o)DGRIP=o.dg;if('kg'in o)KG=o.kg;if('g0'in o)DA_G0=o.g0;if('vlo'in o)VLO=o.vlo;if('vhi'in o)VHI=o.vhi;if('hson'in o)HSON=o.hson;if('sv0'in o)SV0=o.sv0;if('ak'in o)AKICK=o.ak;if('ki'in o)KI=o.ki;if('kr'in o)KR=o.kr;if('krt'in o)KRT=o.krt;if('aa'in o)AA=o.aa;if(o.aap)Object.assign(AAP,o.aap);for(const k of['DH','DH_K','DH_B0','DH_BI','DH_BC','DH_S','DH_V','DH_T','DC','DC_B'])if(k in o)eval(k+'=o[k]');if('max'in o)DA_MAX=o.max},get car(){return car},S,start,toggleView,K,renderer,scene,
+window.__g={get FLOW(){return FLOW},get CUT(){return CUT},placeAnchor:(c,s)=>placeAnchor(c,s),MUS,snd,get PARTY(){return PARTY},loadLyrics,EDIT,editKey,signs,setP(o){if('a'in o)ASSIST=o.a;if('da'in o)DA=o.da;if('kd'in o)DA_KD=o.kd;if('kp'in o)DA_KP=o.kp;if('max'in o)DA_MAX=o.max;if('kap'in o)KAP=o.kap;if('hs'in o)DA_HS=o.hs;if('smin'in o)SMIN=o.smin;if('sd'in o)SDRIFT=o.sd;if('cla'in o)CLA=o.cla;if('dg'in o)DGRIP=o.dg;if('kg'in o)KG=o.kg;if('g0'in o)DA_G0=o.g0;if('vlo'in o)VLO=o.vlo;if('vhi'in o)VHI=o.vhi;if('hson'in o)HSON=o.hson;if('sv0'in o)SV0=o.sv0;if('ak'in o)AKICK=o.ak;if('ki'in o)KI=o.ki;if('kr'in o)KR=o.kr;if('krt'in o)KRT=o.krt;if('aa'in o)AA=o.aa;if(o.aap)Object.assign(AAP,o.aap);for(const k of['DH','DH_K','DH_B0','DH_BI','DH_BC','DH_S','DH_V','DH_T','DC','DC_B'])if(k in o)eval(k+'=o[k]');if('max'in o)DA_MAX=o.max},get car(){return car},S,start,toggleView,K,renderer,scene,
   sim(sec,keys){for(const k in keys)K[k]=keys[k];const dt=1/60;let mb=0;for(let t=0;t<sec;t+=dt){controls(car,dt);driftAssist(car,dt);for(let i=0;i<8;i++)physStep(car,dt/8);impact=0;if(!window.__noCol&&!(warpCheck(car,1/60)&&(window.__warps=(window.__warps||0)+1))&&!(WARP.grace>0)){collide(car);window.__imp=(window.__imp||0)+(impact>1?1:0)}autoGear(car);mb=Math.max(mb,Math.abs(Math.atan2(lat(car),fwd(car))/D2R))}for(const k in keys)K[k]=false;
     return{kmh:Math.round(Math.hypot(car.vx,car.vy)*3.6),g:car.gear,beta:Math.round(Math.atan2(lat(car),fwd(car))/D2R),maxBeta:Math.round(mb),yaw:Math.round(car.r/D2R)}}};
 
@@ -4443,22 +4443,29 @@ $('#pLeave').addEventListener('click',()=>partyLeave(false));
    hard-cuts to a new angle every couple of beats, with a whip-blur transition
    and the odd black frame — like the reference reel. J toggles it. */
 const CUT={on:true,shot:'chase',side:1,whip:0,wdir:1,black:0,n:0,cam:new T.PerspectiveCamera(60,16/9,.1,3000)};
-const SHOTS=['low3q','side','front','drone','wheel','low3q','front','top'];
+const SHOTS=['low3q','side','front','drone','wheel','low3q','front','top','fixed','fixed'];
 function shotPos(name,c,sd){const cs=Math.cos(c.th),sn=Math.sin(c.th),F=(a,l,y)=>[c.x+cs*a-sn*l*sd,y,c.y+sn*a+cs*l*sd];
   switch(name){case'low3q':return{p:F(-4.2,2.4,.55),l:F(2.5,0,.6),fov:58};case'side':return{p:F(.4,5.2,1.1),l:F(.6,0,.6),fov:52};
     case'front':return{p:F(6.5,1.2,1.25),l:F(-.5,0,.6),fov:56};case'drone':return{p:F(-9,3,15),l:F(6,0,0),fov:62};
-    case'wheel':return{p:F(-2.6,1.55,.38),l:F(1.6,.9,.45),fov:70};case'top':return{p:F(-1,0,26),l:F(1.2,0,0),fov:48};default:return null}}
+    case'wheel':return{p:F(-2.6,1.55,.38),l:F(1.6,.9,.45),fov:70};case'top':return{p:F(-1,0,26),l:F(1.2,0,0),fov:48};
+    case'fixed':{const a=CUT.anchor;if(!a)return null;const d=Math.hypot(c.x-a[0],c.y-a[2]);if(d>90)return null;return{p:a,l:[c.x+c.vx*.12,.7,c.y+c.vy*.12],fov:clamp(52-d*.45,24,46)}}
+    default:return null}}
+/* a camera planted on the roadside ahead: the car rushes toward it and past, long lens */
+function placeAnchor(c,sd){const V=Math.hypot(c.vx,c.vy);if(V<6)return false;const ux=c.vx/V,uy=c.vy/V,ahead=clamp(V*1.5,18,48);
+  for(const side of[sd,-sd])for(const off of[7,5,3.5]){const x=c.x+ux*ahead-uy*off*side,y=c.y+uy*ahead+ux*off*side;
+    let ok=!solidAt(x,y,.8);for(let k=1;ok&&k<=6;k++){const t=k/6;if(solidAt(c.x+(x-c.x)*t,c.y+(y-c.y)*t,.2))ok=false}
+    if(ok){CUT.anchor=[x,1.1+Math.random()*1.6,y];return true}}return false}
 function onEditBeat(st){
   if(!CUT.on||S.view!=='chase'||!car||state!=='run'||!musicPlaying())return;
-  CUT.n++;if(CUT.n%2)return;
-  let next='chase';if(Math.random()>.42){const pool=SHOTS.filter(s=>s!==CUT.shot);for(let k=0;k<5;k++){const s=pool[(Math.random()*pool.length)|0],sd=Math.random()<.5?1:-1,q=shotPos(s,car,sd);if(q&&!solidAt(q.p[0],q.p[2],.6)){next=s;CUT.side=sd;break}}}
+  CUT.n++;if(CUT.n%2)return;if(CUT.shot==='fixed'&&CUT.hold>0){CUT.hold--;return}
+  let next='chase';if(Math.random()>.42){const pool=SHOTS.filter(s=>s!==CUT.shot);for(let k=0;k<5;k++){const s=pool[(Math.random()*pool.length)|0],sd=Math.random()<.5?1:-1;if(s==='fixed'&&!placeAnchor(car,sd))continue;const q=shotPos(s,car,sd);if(q&&!solidAt(q.p[0],q.p[2],.6)){next=s;CUT.side=sd;if(s==='fixed')CUT.hold=1;break}}}
   if(next===CUT.shot&&next==='chase')return;
   CUT.shot=next;CUT.whip=1;CUT.wdir=Math.random()<.5?-1:1;if(Math.random()<.14)CUT.black=.07}
 function cutCam(c,dt){
   CUT.whip=Math.max(0,CUT.whip-dt/.14);CUT.softT=activeCam===CUT.cam?.9:Math.max(0,(CUT.softT||0)-dt);CUT.black=Math.max(0,CUT.black-dt);
   const active=CUT.on&&EDIT.on&&S.view==='chase'&&CUT.shot!=='chase'&&state==='run'&&musicPlaying();
   if(!active){if(CUT.shot!=='chase'&&!(EDIT.on&&CUT.on&&musicPlaying()))CUT.shot='chase';if(activeCam===CUT.cam){activeCam=S.view==='cockpit'?camCock:camChase;if(composer)composer.passes[0].camera=activeCam}}
-  else{const q=shotPos(CUT.shot,c,CUT.side);if(q&&solidAt(q.p[0],q.p[2],.4)){CUT.shot='chase';CUT.whip=1}else if(q){CUT.cam.position.set(...q.p);CUT.cam.lookAt(...q.l);CUT.cam.fov=q.fov;CUT.cam.aspect=camChase.aspect;CUT.cam.updateProjectionMatrix();activeCam=CUT.cam;if(composer)composer.passes[0].camera=CUT.cam}}
+  else{const q=shotPos(CUT.shot,c,CUT.side);if(!q||solidAt(q.p[0],q.p[2],.4)){CUT.shot='chase';CUT.whip=1}else if(q){CUT.cam.position.set(...q.p);CUT.cam.lookAt(...q.l);CUT.cam.fov=q.fov;CUT.cam.aspect=camChase.aspect;CUT.cam.updateProjectionMatrix();activeCam=CUT.cam;if(composer)composer.passes[0].camera=CUT.cam}}
   if(grade){grade.uniforms.whip.value=EDIT.on?CUT.whip*CUT.wdir:0}
 }
 

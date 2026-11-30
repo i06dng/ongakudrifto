@@ -4082,14 +4082,18 @@ function lyScore(h,title,author,dur){const T=' '+nrm(title)+' '+nrm(author)+' ',
   const inT=w=>T.includes(' '+w+' ')||hay.includes(w),fr=P=>Math.max(0,...P.map(t=>t.filter(inT).length/t.length));
   const tr=fr(parts(h.trackName)),ar=fr(parts(h.artistName)),dd=dur&&h.duration?Math.abs(dur-h.duration):30;
   return{ok:tr>=.6&&(ar>=.5||dd<4),s:tr*2+ar*1.5-Math.min(dd,60)/20}}
+const firstT=l=>{const m=(l||'').match(/\[(\d+):(\d+(?:\.\d+)?)\]\s*[^\s\[]/);return m?+m[1]*60+ +m[2]:0};
+function pickConsensus(oks,dur){/* drop odd versions (e.g. long intros) whose first line disagrees with most uploads, then take the one closest to the video's length */
+  const f=oks.map(o=>firstT(o.h.syncedLyrics)).sort((a,b)=>a-b),med=f[f.length>>1],near=oks.filter(o=>Math.abs(firstT(o.h.syncedLyrics)-med)<=2),pool=near.length?near:oks;let best=null;
+  for(const o of pool){const dd=dur&&o.h.duration?Math.abs(dur-o.h.duration):8,sc=o.s-Math.min(dd,30)/2;if(!best||sc>best.s)best={h:o.h,s:sc}}return best}
 async function autoLyrics(title,dur,author){
   const tok=MUS.lyTok=(MUS.lyTok||0)+1;
   const q=cleanTitle(title)||title;if(!title)return;msgSt('가사 찾는 중… '+q);
-  const C=titleCands(title,author);let failed=0,tries=0,best=null;
+  const C=titleCands(title,author);let failed=0,tries=0,best=null;const oks=[];
   const S2=async p=>{tries++;const r=await lrcSearch(p);if(r===null)failed++;return r||[]};
   for(const c of C){if(best||tries>=8)break;let hs=[];if(c.a)hs=await S2({track_name:c.t,artist_name:c.a});if(!hs.length)hs=await S2({q:(c.a?c.a+' ':'')+c.t});
     if(tok!==MUS.lyTok)return;
-    for(const h of hs){const sc=lyScore(h,title,author,dur);if(sc.ok&&(!best||sc.s>best.s))best={h,s:sc.s}}}
+    for(const h of hs){const sc=lyScore(h,title,author,dur);if(sc.ok)oks.push({h,s:sc.s})}if(oks.length)best=pickConsensus(oks,dur)}
   if(tok!==MUS.lyTok)return;
   if(!best&&failed&&failed>=tries){toast('가사 서버 연결 실패');msgSt('♪ '+q+' · 가사 서버에 연결할 수 없어요');return}
   if(!best){msgSt('♪ '+q+' · 가사 없음');toast('가사 없음');EDIT.lines=[];return}
@@ -4235,7 +4239,7 @@ function setupPost(){
         gl_FragColor=vec4(c,1.);}`});
   composer.addPass(grade);
 }
-function resize(){const V=vbox(),dpr=Math.min(devicePixelRatio||1,2)*RS;renderer.setPixelRatio(dpr);renderer.setSize(V.w,V.h,false);for(const cv of[glc,hudc]){cv.style.left=V.l+'px';cv.style.top=V.t+'px';cv.style.width=V.w+'px';cv.style.height=V.h+'px'}
+function resize(){const V=vbox(),dpr=Math.min(devicePixelRatio||1,2)*RS*(typeof PERF!=='undefined'&&PERF.low?.72:1);renderer.setPixelRatio(dpr);renderer.setSize(V.w,V.h,false);for(const cv of[glc,hudc]){cv.style.left=V.l+'px';cv.style.top=V.t+'px';cv.style.width=V.w+'px';cv.style.height=V.h+'px'}
   const w=Math.round(V.w*dpr),h=Math.round(V.h*dpr);hudc.width=V.w*Math.min(devicePixelRatio||1,2);hudc.height=V.h*Math.min(devicePixelRatio||1,2);
   camChase.aspect=camCock.aspect=V.w/V.h;camChase.updateProjectionMatrix();camCock.updateProjectionMatrix();
   if(composer){composer.setPixelRatio(dpr);composer.setSize(V.w,V.h);fxaa.uniforms.resolution.value.set(1/w,1/h);grade.uniforms.res.value.set(w,h)}
@@ -4257,6 +4261,7 @@ function start(){snd.init();if(snd.ctx)snd.ctx.resume();if(!car)spawnCar();$('#m
 $('#go').addEventListener('click',start);
 let last=0,mirT=0,scrT=0;const _cw=new T.Vector3();
 function frame(now){
+  if(perfSkip(now)){requestAnimationFrame(frame);return}
   const dt=Math.min(.05,(now-last)/1000||0);last=now;pollPad();
   if(car){
     if(state==='run'){controls(car,dt);driftAssist(car,dt);const sub=Math.max(1,Math.ceil(dt*480)),h=dt/sub;for(let i=0;i<sub;i++)physStep(car,h);
@@ -4499,6 +4504,16 @@ $('#carBtn').addEventListener('click',e=>{const l=$('#cars');l.hidden=!l.hidden;
 $('#cars').addEventListener('click',e=>{if(e.target.closest('.car')){$('#cars').hidden=true;$('#carPick').classList.remove('open')}});
 addEventListener('pointerdown',e=>{if(!e.target.closest||!e.target.closest('#carPick')){$('#cars').hidden=true;$('#carPick').classList.remove('open')}});
 {const q=new URLSearchParams(location.search).get('party');if(q){FLOW.play='party';applyMode();showStep('stSet')}else showStep('stMode')}
+/* ================= BATTERY SAVER =================
+   Caps the frame rate (MacBooks run browsers at 120Hz, doubling GPU work for no visible gain),
+   idles the menu at 24fps, and on battery power renders at a lower resolution with a
+   lighter reflection and less snow. Switches back automatically when plugged in. */
+const PERF={low:false,lastF:0};
+function perfApply(){try{resize()}catch(e){}
+  try{const rt=reflector&&reflector.getRenderTarget&&reflector.getRenderTarget();if(rt){const s=PERF.low?256:512;rt.setSize(s,s)}}catch(e){}
+  try{if(rain&&rain.mesh)rain.mesh.geometry.setDrawRange(0,PERF.low?10000:Infinity)}catch(e){}}
+function perfSkip(now){const fps=state==='run'?(PERF.low?45:60):24;if(PERF.lastF&&now-PERF.lastF<1000/fps-1.5)return true;PERF.lastF=now;return false}
+if(navigator.getBattery)navigator.getBattery().then(b=>{const up=()=>{const lo=!b.charging;if(lo!==PERF.low){PERF.low=lo;perfApply();if(state==='run')toast(lo?'배터리 절약 모드':'전원 연결 · 고화질')}};up();b.addEventListener('chargingchange',up)}).catch(()=>{});
 
 }
 

@@ -47,8 +47,8 @@ input[type=text]{flex:1;min-width:240px;font:19px "Noto Sans KR",sans-serif;back
 .sw{width:48px;height:40px;border:3px solid var(--line);cursor:pointer;padding:0}
 .sw.on{border-color:#fff}
 #ytBox{position:fixed;left:0;bottom:0;width:240px;height:240px;opacity:0;pointer-events:none;z-index:-1}
-#ytBox.on,#ytBox.ad{opacity:.92;pointer-events:auto;z-index:6;left:12px;bottom:12px;width:200px;height:200px;border:1px solid rgba(255,255,255,.22);border-radius:10px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.55)}
-#ytBox.ad{opacity:1;border-color:#ffd21a}
+#ytBox.on,#ytBox.ad{opacity:.2;pointer-events:none;z-index:6;left:12px;bottom:12px;width:200px;height:200px;border:1px solid rgba(255,255,255,.22);border-radius:10px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.55)}
+#ytBox.ad{opacity:1;pointer-events:auto;border-color:#ffd21a}
 #ytBox.on iframe,#ytBox.ad iframe{width:100%!important;height:100%!important;display:block}
 #ytBox iframe{width:240px;height:240px;border:0}
 #drop{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:rgba(10,4,20,.8);font:700 28px "Noto Sans KR",sans-serif;color:#fff;border:4px dashed var(--cyan)}
@@ -4130,9 +4130,9 @@ async function loadYT(link){
   await needYT();
   if(MUS.yt){if(MUS.ytReady){MUS.yt.loadVideoById(id);if(state!=='run')setTimeout(()=>{try{MUS.yt.pauseVideo()}catch(e){}},600)}else MUS.ytPending=id;return}
   MUS.ytReady=false;
-  MUS.yt=new YT.Player('ytPlayer',{host:'https://www.youtube.com',videoId:id,width:240,height:240,playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1},
-    events:{onReady:e=>{MUS.ytReady=true;if(MUS.ytPending){e.target.loadVideoById(MUS.ytPending);MUS.ytPending=null}if(state==='run')e.target.playVideo()},
-      onStateChange:e=>{if(e.data===1&&!MUS.ytTitled)ytTitleWhenReal();if(e.data===-1)MUS.ytTitled=false;if(e.data===0){MUS.yt.seekTo(0,true);MUS.yt.playVideo();EDIT.lastCount=-1;EDIT.lastBeat=-1}},
+  MUS.yt=new YT.Player('ytPlayer',{host:'https://www.youtube.com',videoId:id,width:240,height:240,playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1,controls:0,cc_load_policy:0,iv_load_policy:3,disablekb:1,fs:0},
+    events:{onReady:e=>{MUS.ytReady=true;try{e.target.unloadModule('captions');e.target.unloadModule('cc')}catch(_){}if(MUS.ytPending){e.target.loadVideoById(MUS.ytPending);MUS.ytPending=null}if(state==='run')e.target.playVideo()},
+      onStateChange:e=>{if(e.data===1){try{MUS.yt.unloadModule('captions')}catch(_){}}if(e.data===1&&!MUS.ytTitled)ytTitleWhenReal();if(e.data===-1)MUS.ytTitled=false;if(e.data===0){MUS.yt.seekTo(0,true);MUS.yt.playVideo();EDIT.lastCount=-1;EDIT.lastBeat=-1}},
       onError:e=>{msgSt(e.data===101||e.data===150?'이 영상은 다른 사이트에서 재생이 막혀 있어요. 같은 곡의 "Topic" 또는 "lyrics" 영상 링크를 써보세요.':'YouTube 재생 오류 '+e.data+(location.protocol==='file:'?' · 로컬 주소로 열어 주세요':''))}}});
 }
 /* ---- draw: color wash + refined VHS word-stack captions ---- */
@@ -4260,7 +4260,7 @@ function frame(now){
   const dt=Math.min(.05,(now-last)/1000||0);last=now;pollPad();
   if(car){
     if(state==='run'){controls(car,dt);driftAssist(car,dt);const sub=Math.max(1,Math.ceil(dt*480)),h=dt/sub;for(let i=0;i<sub;i++)physStep(car,h);
-      impact=0;collide(car);if(impact>3){snd.burst(140,.8,.3,clamp(impact/12,.1,.6));shake=Math.min(1.5,impact*.12)}
+      impact=0;if(!warpCheck(car,dt)&&!(WARP.grace>0))collide(car);if(impact>3){snd.burst(140,.8,.3,clamp(impact/12,.1,.6));shake=Math.min(1.5,impact*.12)}
       autoGear(car);fx(car,dt);snd.update(car,true,dt)}
     syncCar(car,dt);partyTick(dt);updateCamera(car,state==='run'?dt:.016);cutCam(car,dt);placeTiles(car.x,car.y);updPools(car,dt);hud(car,dt);drawEdit(dt);
     activeCam.getWorldPosition(_cw);skyG.position.set(_cw.x,0,_cw.z);updRain(dt,_cw);scrT+=dt;if(scrT>.08){scrT=0;drawScreens(now)}
@@ -4289,8 +4289,8 @@ Promise.race([fl,new Promise(r=>setTimeout(r,3000))]).catch(()=>{}).finally(()=>
   buildWorld();setupPost();resize();spawnCar();placeTiles(car.x,car.y);$('#load').remove();
   requestAnimationFrame(t=>{last=t;frame(t)});
 });
-window.__g={MUS,snd,get PARTY(){return PARTY},loadLyrics,EDIT,editKey,signs,setP(o){if('a'in o)ASSIST=o.a;if('da'in o)DA=o.da;if('kd'in o)DA_KD=o.kd;if('kp'in o)DA_KP=o.kp;if('max'in o)DA_MAX=o.max;if('kap'in o)KAP=o.kap;if('hs'in o)DA_HS=o.hs;if('smin'in o)SMIN=o.smin;if('sd'in o)SDRIFT=o.sd;if('cla'in o)CLA=o.cla;if('dg'in o)DGRIP=o.dg;if('kg'in o)KG=o.kg;if('g0'in o)DA_G0=o.g0;if('vlo'in o)VLO=o.vlo;if('vhi'in o)VHI=o.vhi;if('hson'in o)HSON=o.hson;if('sv0'in o)SV0=o.sv0;if('ak'in o)AKICK=o.ak;if('ki'in o)KI=o.ki;if('kr'in o)KR=o.kr;if('krt'in o)KRT=o.krt;if('aa'in o)AA=o.aa;if(o.aap)Object.assign(AAP,o.aap);for(const k of['DH','DH_K','DH_B0','DH_BI','DH_BC','DH_S','DH_V','DH_T','DC','DC_B'])if(k in o)eval(k+'=o[k]');if('max'in o)DA_MAX=o.max},get car(){return car},S,start,toggleView,K,renderer,scene,
-  sim(sec,keys){for(const k in keys)K[k]=keys[k];const dt=1/60;let mb=0;for(let t=0;t<sec;t+=dt){controls(car,dt);driftAssist(car,dt);for(let i=0;i<8;i++)physStep(car,dt/8);impact=0;if(!window.__noCol){collide(car);window.__imp=(window.__imp||0)+(impact>1?1:0)}autoGear(car);mb=Math.max(mb,Math.abs(Math.atan2(lat(car),fwd(car))/D2R))}for(const k in keys)K[k]=false;
+window.__g={get FLOW(){return FLOW},MUS,snd,get PARTY(){return PARTY},loadLyrics,EDIT,editKey,signs,setP(o){if('a'in o)ASSIST=o.a;if('da'in o)DA=o.da;if('kd'in o)DA_KD=o.kd;if('kp'in o)DA_KP=o.kp;if('max'in o)DA_MAX=o.max;if('kap'in o)KAP=o.kap;if('hs'in o)DA_HS=o.hs;if('smin'in o)SMIN=o.smin;if('sd'in o)SDRIFT=o.sd;if('cla'in o)CLA=o.cla;if('dg'in o)DGRIP=o.dg;if('kg'in o)KG=o.kg;if('g0'in o)DA_G0=o.g0;if('vlo'in o)VLO=o.vlo;if('vhi'in o)VHI=o.vhi;if('hson'in o)HSON=o.hson;if('sv0'in o)SV0=o.sv0;if('ak'in o)AKICK=o.ak;if('ki'in o)KI=o.ki;if('kr'in o)KR=o.kr;if('krt'in o)KRT=o.krt;if('aa'in o)AA=o.aa;if(o.aap)Object.assign(AAP,o.aap);for(const k of['DH','DH_K','DH_B0','DH_BI','DH_BC','DH_S','DH_V','DH_T','DC','DC_B'])if(k in o)eval(k+'=o[k]');if('max'in o)DA_MAX=o.max},get car(){return car},S,start,toggleView,K,renderer,scene,
+  sim(sec,keys){for(const k in keys)K[k]=keys[k];const dt=1/60;let mb=0;for(let t=0;t<sec;t+=dt){controls(car,dt);driftAssist(car,dt);for(let i=0;i<8;i++)physStep(car,dt/8);impact=0;if(!window.__noCol&&!(warpCheck(car,1/60)&&(window.__warps=(window.__warps||0)+1))&&!(WARP.grace>0)){collide(car);window.__imp=(window.__imp||0)+(impact>1?1:0)}autoGear(car);mb=Math.max(mb,Math.abs(Math.atan2(lat(car),fwd(car))/D2R))}for(const k in keys)K[k]=false;
     return{kmh:Math.round(Math.hypot(car.vx,car.vy)*3.6),g:car.gear,beta:Math.round(Math.atan2(lat(car),fwd(car))/D2R),maxBeta:Math.round(mb),yaw:Math.round(car.r/D2R)}}};
 
 /* ================= TOOLS · VERTICAL · RECORD ================= */
@@ -4459,6 +4459,31 @@ function cutCam(c,dt){
 
 function cutSoft(){return CUT.softT>0||!!window.__forceSoft}
 function softHit(c,nx,ny){window.__sh=(window.__sh||0)+1;const vn=c.vx*nx+c.vy*ny;if(vn<0){c.vx-=vn*nx*1.02;c.vy-=vn*ny*1.02;c.r*=.97}}
+
+/* ===== SNS mode: wall hit → cut to a safe road, keeping speed, slide angle and spin ===== */
+const WARP={t:0,grace:0};
+function warpOn(){return typeof FLOW!=='undefined'&&FLOW.mode==='sns'&&EDIT.on&&state==='run'}
+function carTouchesWall(c,mg){const p=c.spec,hl=p.len/2+mg,hw=p.wid/2+mg,cs=Math.cos(c.th),sn=Math.sin(c.th);
+  for(const[lx,ly]of[[hl,hw],[hl,-hw],[-hl,hw],[-hl,-hw],[hl,0],[-hl,0],[0,hw],[0,-hw]])if(solidAt(c.x+lx*cs-ly*sn,c.y+lx*sn+ly*cs,0))return true;return false}
+function warpSafe(c){
+  const V=Math.hypot(c.vx,c.vy),vd=Math.atan2(c.vy,c.vx),hor=Math.abs(Math.cos(vd))>=Math.abs(Math.sin(vd));
+  const dir=hor?(Math.cos(vd)>=0?0:Math.PI):(Math.sin(vd)>=0?Math.PI/2:-Math.PI/2),turn=Math.sign(c.r||c.wvS||1);
+  /* nearest road running the travel direction, wide avenues preferred */
+  const along=hor?c.x:c.y,across=hor?c.y:c.x,base=Math.floor(across/PER)*PER;let best=null;
+  for(const o of[-PER,0,PER])for(let k=0;k<N;k++){const cc=base+o+roadC(k),sc=Math.abs(cc-across)-(RW[k]>30?40:0);if(!best||sc<best.sc)best={sc,cc,k}}
+  const lw=RW[best.k];/* sit on the outer side of the slide so the drift has room */
+  const leftX=-Math.sin(dir),leftY=Math.cos(dir),side=-turn*lw*.22;
+  let nx=hor?along:best.cc+leftX*side,ny=hor?best.cc+leftY*side:along;
+  if(!hor)nx=best.cc+leftX*side;else ny=best.cc+leftY*side;
+  /* keep 25m+ of open road ahead before the next crossing: step back if needed */
+  const fwdX=Math.cos(dir),fwdY=Math.sin(dir);for(let s=0;s<6;s++){let clear=true;for(let d=4;d<=26;d+=4)if(solidAt(nx+fwdX*d,ny+fwdY*d,1.5)){clear=false;break}if(clear&&!solidAt(nx,ny,2))break;nx-=fwdX*12;ny-=fwdY*12}
+  const rot=dir-vd,cs=Math.cos(rot),sn=Math.sin(rot);
+  const vx=c.vx*cs-c.vy*sn,vy=c.vx*sn+c.vy*cs;c.vx=vx;c.vy=vy;c.th+=rot;c.x=nx;c.y=ny;c.aw=0;c.ab=0;c._ph=undefined;
+  if(V<8){const k=8/Math.max(V,.1);c.vx*=k;c.vy*=k}
+  chaseA=c.th;camChase.position.set(c.x-Math.cos(c.th)*7,2.4,c.y-Math.sin(c.th)*7);
+  CUT.whip=1;CUT.wdir=Math.random()<.5?-1:1;CUT.black=.06;CUT.softT=.9;WARP.t=.5;WARP.grace=.5}
+function warpCheck(c,dt){WARP.t=Math.max(0,WARP.t-dt);WARP.grace=Math.max(0,WARP.grace-dt);
+  if(!warpOn()||WARP.t>0)return false;if(Math.hypot(c.vx,c.vy)<6)return false;if(!carTouchesWall(c,.05))return false;warpSafe(c);return true}
 
 /* ================= MENU FLOW: mode → single/party → song ================= */
 const FLOW={mode:S.mode==='race'?'race':'sns',play:'single'};
